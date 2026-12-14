@@ -1,5 +1,5 @@
 // 크루 셔틀 BUS — 오프라인에서도 시간표가 열리도록 앱 파일을 저장
-const CACHE = 'crew-shuttle-v1';
+const CACHE = 'crew-shuttle-v2';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
