@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>크루 셔틀 BUS</title>
+<meta name="description" content="OC C동 · 아시아나 본사 · 운서역 · T2 8A 셔틀버스 시간표와 다음 버스">
+<meta name="theme-color" content="#0b1120">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon-64.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="셔틀 BUS">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<style>
+/* 하이파크시티 BUS와 같은 틀: 정류장 탭 → 노선 → 다음 버스 큰 카드 → 전체 시간표 */
+:root{
+  --bg:#0b1120; --card:#131c2e; --card2:#0e1627; --line:#22304a; --ink:#e8edf6; --muted:#8c98ae; --dim:#5d6a82;
+  --accent:#4cc3ff; --accent-rgb:76 195 255; --live:#4ade80; --warn:#f5b546;
+  --r-oc:#5cc8ff; --r-hq:#ff8a9b; --r-etc:#c4a5ff; --r-tc:#4ade80; --r-t2:#f5b546;
+  --font:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.45;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:max(24px,env(safe-area-inset-bottom,0px));
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+[hidden]{display:none!important}
+button,input{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:16px;padding-top:18px}
+.num{font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+
+/* 머리 */
+.brand{display:flex;align-items:center;gap:14px}
+.logo{width:58px;height:58px;border-radius:16px;flex:none;box-shadow:0 6px 24px rgb(var(--accent-rgb) / .3)}
+.logo img{width:58px;height:58px;border-radius:16px;display:block}
+.brand h1{margin:0;font-size:27px;font-weight:900;letter-spacing:-.02em;line-height:1.15}
+.brand h1 em{font-style:normal;color:var(--accent)}
+.brand p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.inst{margin-left:auto;flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 13px;font-size:13px;font-weight:700;cursor:pointer}
+.status{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.status .where b{display:block;font-size:17px}
+.status .where span{color:var(--muted);font-size:13px}
+.clock{text-align:right}
+.clock b{display:block;font-size:30px;font-weight:700;line-height:1}
+.clock span{color:var(--muted);font-size:12px}
+
+/* 정류장 탭 */
+.stops{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;background:var(--card2);border:1px solid var(--line);border-radius:20px;padding:6px}
+.stops button{border:0;background:transparent;border-radius:15px;padding:11px 4px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--muted);min-width:0}
+.stops button b{font-size:15px;color:var(--ink);white-space:nowrap}
+.stops button span{text-align:center;word-break:keep-all;font-size:11px;line-height:1.3}
+.stops button[aria-pressed="true"]{background:var(--accent);color:#0b1120;box-shadow:0 6px 18px rgb(var(--accent-rgb) / .3)}
+.stops button[aria-pressed="true"] b{color:#0b1120}
+@media (max-width:380px){.stops button b{font-size:13.5px}}
+.dirs{display:flex;gap:8px}
+.dirs button{flex:1;border:1px solid var(--line);background:transparent;border-radius:999px;padding:9px 10px;cursor:pointer;font-size:14px;color:var(--muted);min-width:0}
+.dirs button small{display:block;font-size:11px;color:var(--dim)}
+.dirs button[aria-pressed="true"]{border-color:var(--accent);color:var(--ink);font-weight:700;background:rgb(var(--accent-rgb) / .1)}
+
+/* 기준 시각 */
+.timebar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--card2);border:1px solid var(--line);border-radius:16px;padding:8px 10px}
+.timebar .k{color:var(--muted);font-size:13px;margin-right:auto}
+.timebar input{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:16px;font-weight:700;color-scheme:dark}
+.timebar button{border:1px solid var(--line);background:transparent;border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;color:var(--muted)}
+.timebar button[aria-pressed="true"]{border-color:var(--accent);color:var(--ink);font-weight:700;background:rgb(var(--accent-rgb) / .1)}
+
+/* 다음 버스 카드 */
+.hero{background:var(--card);border:1px solid var(--line);border-radius:26px;padding:22px 20px 20px;display:flex;flex-direction:column;gap:6px}
+.hero .lbl{color:var(--muted);font-size:14px;font-weight:500;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.lead{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:6px}
+.bigno{font-size:40px;font-weight:900;line-height:1;padding:10px 16px;border-radius:16px;background:var(--rc);color:#0b1120;letter-spacing:-.02em}
+.bigmin{font-size:64px;font-weight:900;line-height:1;color:var(--accent);letter-spacing:-.03em}
+.bigmin small{font-size:26px;font-weight:700;margin-left:4px}
+.say{font-size:15px;color:var(--muted)}
+.say b{color:var(--ink)}
+.small{font-size:13px;color:var(--dim)}
+.pill{font-size:12px;font-weight:700;border-radius:999px;padding:2px 9px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.pill.pick{border-color:transparent;background:rgb(var(--accent-rgb) / .15);color:var(--accent)}
+.pill.warn{border-color:transparent;background:rgb(245 181 70 / .15);color:var(--warn)}
+.clear{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:999px;padding:3px 10px;font-size:12px;cursor:pointer}
+.route{margin-top:6px;padding:10px 12px;border-radius:14px;background:var(--card2);font-size:13px;color:var(--muted)}
+.route b{color:var(--ink)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.mini{background:var(--card2);border:1px solid transparent;border-radius:18px;padding:14px 14px 13px;display:flex;flex-direction:column;gap:4px;min-width:0;text-align:left;cursor:pointer}
+.mini:hover{border-color:var(--line)}
+.mini .k{color:var(--muted);font-size:13px}
+.mini .t{font-size:30px;font-weight:900;line-height:1.1}
+.mini .t small{font-size:15px;font-weight:700;margin-left:2px;color:var(--muted)}
+.mini .s{color:var(--muted);font-size:13px}
+.empty{color:var(--muted);font-size:15px;padding:6px 0}
+.empty b{color:var(--ink)}
+.hint{color:var(--dim);font-size:12px;margin-top:6px}
+
+/* 전체 시간표 */
+.tt{display:flex;flex-direction:column;gap:12px}
+.tt-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.tt-head h2{margin:0;font-size:20px;font-weight:900}
+.tt-head span{color:var(--muted);font-size:13px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden}
+.box-top{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.seg{display:inline-flex;background:var(--card2);border-radius:11px;padding:3px}
+.seg button{border:0;background:transparent;color:var(--muted);padding:6px 13px;border-radius:9px;cursor:pointer;font-size:14px}
+.seg button[aria-pressed="true"]{background:var(--line);color:var(--ink);font-weight:700}
+.left{color:var(--muted);font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--line)}
+.stats div{padding:10px 14px;display:flex;flex-direction:column;min-width:0}
+.stats div+div{border-left:1px solid var(--line)}
+.stats b{font-size:16px}
+.stats span{font-size:12px;color:var(--muted)}
+@media (max-width:440px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats div:nth-child(3){border-left:0}.stats div:nth-child(n+3){border-top:1px solid var(--line)}}
+.grid{display:grid;grid-template-columns:52px 1fr}
+.grid .h{padding:9px 0 9px 14px;color:var(--dim);font-weight:700;border-top:1px solid var(--line)}
+.grid .m{padding:6px 10px 6px 0;display:flex;flex-wrap:wrap;gap:2px 4px;border-top:1px solid var(--line);min-width:0}
+.grid>.h:first-child,.grid>.h:first-child+.m{border-top:0}
+.grid .now{background:rgb(var(--accent-rgb) / .07)}
+.grid .t{border:0;background:transparent;border-radius:8px;padding:3px 6px;font-size:16px;font-weight:500;cursor:pointer;position:relative}
+.grid .t:hover{background:var(--card2)}
+.grid .t sup{font-size:9px;color:var(--warn);font-weight:700;margin-left:1px}
+.grid .t.past{opacity:.3}
+.grid .t.nx{color:var(--accent);font-weight:900}
+.grid .t.sel{background:var(--accent);color:#0b1120;font-weight:900;opacity:1}
+.grid .t.sel sup{color:#0b1120}
+.grid .none{font-size:13px;color:var(--dim);padding:3px 6px}
+.legend{display:flex;gap:6px 14px;flex-wrap:wrap;padding:11px 14px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.legend sup{color:var(--warn);font-weight:700}
+.note{padding:12px 14px;border-top:1px solid var(--line);font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:6px}
+.note p{margin:0}
+.note .flag{color:var(--ink);border-left:3px solid var(--warn);padding-left:9px}
+
+details{color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:12px}
+details summary{cursor:pointer;color:var(--ink);font-weight:700;font-size:14px}
+details ul{padding-left:18px;margin:8px 0 0;display:flex;flex-direction:column;gap:4px}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--card);border-top:1px solid var(--line);border-radius:20px 20px 0 0;
+  padding:18px max(18px,env(safe-area-inset-right,0px)) max(22px,env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px));box-shadow:0 -10px 40px rgb(0 0 0 / .5)}
+.sheet h3{margin:0 0 8px;font-size:17px}
+.sheet ol{margin:0;padding-left:20px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+.sheet button{margin-top:14px;width:100%;border:0;border-radius:12px;padding:11px;background:var(--accent);color:#0b1120;font-weight:700;cursor:pointer}
+@media (prefers-reduced-motion:no-preference){.stops button,.dirs button,.grid .t{transition:background .15s,border-color .15s,color .15s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="brand">
+    <div class="logo"><img src="icons/icon-192.png" alt=""></div>
+    <div>
+      <h1>크루 셔틀 <em>BUS</em></h1>
+      <p>김포 · 인천 셔틀 시간표</p>
+    </div>
+    <button class="inst" id="install" type="button" hidden>앱 설치</button>
+  </header>
+
+  <div class="status">
+    <div class="where"><b id="where">OC C동</b><span id="whereSub"></span></div>
+    <div class="clock"><b class="num" id="clock">--:--:--</b><span>한국시간</span></div>
+  </div>
+
+  <nav class="stops" id="stops" aria-label="출발지"></nav>
+  <nav class="dirs" id="dirs" aria-label="노선"></nav>
+
+  <div class="timebar">
+    <span class="k">기준 시각</span>
+    <button type="button" id="nowBtn" aria-pressed="true">지금</button>
+    <input type="time" id="timeIn" class="num" aria-label="기준 시각 지정">
+  </div>
+
+  <section class="hero" id="hero" aria-live="polite"></section>
+
+  <section class="tt">
+    <div class="tt-head"><h2 id="ttTitle">전체 시간표</h2><span id="ttSub"></span></div>
+    <div class="box" id="box">
+      <div class="box-top">
+        <div class="seg" role="group" aria-label="요일">
+          <button id="seg-wk" type="button" data-dt="wk">평일</button>
+          <button id="seg-we" type="button" data-dt="we">토·일</button>
+        </div>
+        <span class="left" id="left"></span>
+      </div>
+      <div class="stats" id="stats"></div>
+      <div class="grid" id="grid"></div>
+      <div class="legend" id="legend"></div>
+      <div class="note" id="note"></div>
+    </div>
+  </section>
+
+  <details>
+    <summary>이 시간표는</summary>
+    <ul>
+      <li>회사 배포 시간표를 옮긴 것입니다. 시각을 누르면 그 버스를 골라 남은 시간을 볼 수 있고, 다시 누르면 해제됩니다.</li>
+      <li>OC C동 승무원 셔틀(중형): 2025.10.27 기준. 운항/객실 승무원 우선 탑승.</li>
+      <li>김포공항 순환(아시아나 본사 출발 기준) · 기타 노선: 2026.6.26 기준.</li>
+      <li>운항훈련센터 셔틀: 2024.06.05 기준. 시간표에 평일·주말 구분이 없어 매일 같은 시각으로 보여줍니다.</li>
+      <li>T2 장기주차장 셔틀: 2026.01.30 기준, T2 출발 기준. 평일·주말 구분이 없어 매일 같은 시각으로 보여줍니다.</li>
+      <li>요일은 토·일만 주말로 자동 선택합니다. 공휴일에는 위의 평일/토·일 버튼으로 직접 바꿔 보세요.</li>
+      <li>시간표 출처 문서의 표기를 그대로 따랐습니다(예: OC C동 15:00, 8번 6:15). 실제 운행과 다를 수 있으니 2~3분 일찍 나가세요.</li>
+    </ul>
+  </details>
+</div>
+
+<div class="sheet" id="iosSheet" hidden>
+  <h3>홈 화면에 추가하기</h3>
+  <ol id="iosSteps"></ol>
+  <button type="button" id="iosClose">확인</button>
+</div>
+
+<script>
+// 시각 목록: "06:45*국제선" 처럼 뒤에 표식을 붙이면 그 차만 따로 표시
+//   +  = ADD(평일만 증편)       ! = 국제선부터 운행 시작(본사 출발 아님)      E = ETC(비고)
+const T = (s) => s.trim().split(/\s+/).map(x => { const m = x.match(/^(\d{1,2}):(\d{2})(.*)$/);
+  return { t: m[1].padStart(2,'0')+':'+m[2], f: m[3] || '' }; });
+const FLAGS = {
+  '+': { sup:'A', label:'ADD 증편(평일만)' },
+  '!': { sup:'국', label:'국제선부터 운행 시작 · 본사 출발 아님 (7:00~05 사이 국제선 도착)' },
+  'E': { sup:'E', label:'비고: ETC' },
+};
+
+// OC C동 승무원 셔틀 — ADD 차는 평일만
+const OC_ALL = T(`4:40 5:10 5:25 5:35 5:45 5:55 6:05 6:15 6:25 6:35 6:45 6:55 7:05 7:15 7:20+ 7:25 7:35 7:40 7:50 7:55+ 8:05 8:10+ 8:15 8:25 8:35 8:45 8:55
+  9:05 9:15 9:25 9:35 9:45 9:55 10:05 10:15 10:25 10:35 10:45 10:55 11:05 11:15 11:25 11:35 11:40+ 11:45 11:55
+  12:05 12:15 12:25 12:35 12:45 12:55 13:05 13:15 13:25 13:35 13:45 13:55 14:05 14:15 14:25 14:35 14:45 14:55 15:00 15:15 15:25 15:35 15:45 15:55
+  16:05 16:15 16:25 16:35 16:45 16:55 17:05 17:15 17:25 17:35 17:45 17:55 18:05 18:15 18:25 18:35 18:45 18:55
+  19:05 19:15 19:25 19:35 19:45 19:55 20:05 20:15 20:25 20:35 20:45 20:55 21:05 21:15 21:25 21:35 21:45 21:55 22:05 22:20 22:35 22:50 23:05 23:20`);
+
+// 운항훈련센터 셔틀: [운서역 출발, 훈련센터 도착/출발, 운서역, 훈련센터] 한 줄 = 한 차
+const TC = [
+  ['6:40','6:50','',''], ['8:10','8:25','','','E'], ['','8:55','9:05','9:15'], ['','9:25','9:35','9:45'], ['','10:25','10:35','10:45'],
+  ['','12:20','12:30','12:40'], ['','13:10','13:20','13:30'], ['','14:10','14:20','14:30'], ['','17:40','17:50',''],
+  ['','18:35','18:45','18:55'], ['','19:05','19:15','19:25'], ['','19:25','19:35','19:45'], ['','20:20','20:30','20:40'], ['','22:30','22:40','22:50'],
+];
+const pad = (t) => t ? t.padStart(5,'0') : '';
+// 운서역 → 훈련센터 (운서역 출발 시각, 훈련센터 도착 시각)
+const TC_UP = TC.flatMap(r => r[0] ? [{ t:pad(r[0]), f:r[4]?'E':'', arr:pad(r[1]) }] : r[2] ? [{ t:pad(r[2]), f:'', arr:pad(r[3]) }] : []);
+// 훈련센터 → 운서역 (훈련센터 출발 시각, 운서역 도착 시각)
+const TC_DN = TC.flatMap(r => !r[0] && r[1] && r[2] ? [{ t:pad(r[1]), f:'', arr:pad(r[2]) }] : []);
+
+const GMP_WK = T(`05:00 05:30 06:00 06:20 06:40 06:45! 06:50! 06:55 07:00 07:05 07:10 07:15 07:20 07:25 07:30 07:35 07:40 07:45 07:50 07:55
+  08:00 08:05 08:10 08:15 08:20 08:30 08:40 08:50 09:00 09:15 09:30 09:45 10:00 10:15 10:30 10:45 11:00 11:15 11:30 11:45
+  12:00 12:15 12:30 12:45 13:00 13:15 13:30 13:45 14:00 14:15 14:30 14:45 15:00 15:15 15:30 15:45 16:00 16:15 16:30 16:45
+  17:00 17:05 17:10 17:15 17:20 17:25 17:30 17:35 17:40 17:45 17:50 17:55 18:00 18:05 18:10 18:20 18:30 18:40 18:50
+  19:00 19:10 19:20 19:40 20:00 20:20 20:40 21:00 21:30 22:00 22:40 23:10`);
+const GMP_WE = T(`07:00 08:00 11:30 12:30 17:30 18:00`);
+const ETC_WK = [
+  { t:'07:45', f:'', via:'송정역 → OC A동' }, { t:'08:10', f:'', via:'송정역 → OC A동' },
+  { t:'11:35', f:'', via:'OC A동 → 국제선 → 국내선 → OC A동' }, { t:'12:35', f:'', via:'OC A동 → 국제선 → 국내선 → OC A동' },
+  { t:'16:40', f:'', via:'OC A동 → 국제선 → 공항공사 → 송정역' }, { t:'17:40', f:'', via:'OC A동 → 국제선 → 공항공사 → 송정역' },
+  { t:'17:50', f:'', via:'OC A동 → 국제선 → 공항공사 → 송정역' }, { t:'18:15', f:'', via:'OC A동 → 송정역' },
+];
+
+const T2 = T(`5:00 5:10 5:20 5:30 5:40 5:50 6:00 6:10 6:20 6:30 6:40 6:50 7:00 7:20 7:40 8:00 8:20 8:40 9:00 9:20 9:40 10:00 10:20 10:40
+  11:00 11:20 11:40 12:00 12:20 12:40 13:00 13:20 13:40 14:00 14:20 14:40 15:00 15:20 15:40 16:00 16:20 16:40
+  17:00 17:10 17:20 17:30 17:40 17:50 18:00 18:10 18:20 18:30 18:40 18:50 19:00 19:20 19:40 20:00 20:20 20:40 21:00 21:20 21:40 22:00`);
+
+const ROUTES = [
+  { id:'oc', stop:'oc', name:'승무원 셔틀', short:'셔틀', color:'--r-oc', updated:'2025.10.27',
+    path:'OC C동 → 국제선(2층 4번 Gate) → 국내선(2층 4번 Gate) → OC C동',
+    wk: OC_ALL, we: OC_ALL.filter(x=>x.f!=='+'),
+    note:{ wk:'운항/객실 승무원 우선 탑승. 07:20 · 07:55 · 08:10 · 11:40 차는 평일에만 다니는 증편(ADD)입니다. 07:05~08:25 차는 A동 건너편 버스정류장에도 섭니다(평일).',
+           we:'주말에는 평일 증편(ADD) 4대를 뺀 시각입니다. 시간표에 주말 운행이 따로 적혀 있지 않아 나머지는 매일 다닌다고 보았습니다.' } },
+  { id:'gmp', stop:'hq', name:'김포공항 순환', short:'순환', color:'--r-hq', updated:'2026.6.26',
+    path:'본사 → 정문 경비실 → P3 맞은편(객실훈련센터 앞) → OC A동 → 국제선 → 국내선 → OC A동 → P3 입구 → 정문 경비실 → 본사',
+    wk: GMP_WK, we: GMP_WE,
+    note:{ wk:'아시아나 본사 출발 기준. 본사 → OC A동 5~10분, 본사 → 김포공항 국내선 15~20분(교통상황에 따라 변동). 김포공항 승하차는 국제선/국내선 2층 4번 Gate 앞.',
+           we:'주말은 하루 6회만 다닙니다. 본사 → OC A동 5~10분, 본사 → 국내선 15~20분.' },
+    flag:{ wk:'06:45 · 06:50 차는 김포공항 국제선부터 운행을 시작합니다. 본사에서 타는 차가 아니라 다음 버스 계산에서 뺐습니다.' } },
+  { id:'etc', stop:'hq', name:'기타 노선', short:'기타', color:'--r-etc', updated:'2026.6.26', viaEach:true, weekdayOnly:true,
+    path:'송정역 ↔ OC A동 · OC A동 → 국제선 → 국내선 / 공항공사',
+    wk: ETC_WK, we: [],
+    note:{ wk:'평일에만 다닙니다. 본사가 아니라 송정역 또는 OC A동에서 출발합니다. 차마다 운행 구간이 다르니 구간을 확인하세요.', we:'주말에는 운행하지 않습니다.' } },
+  { id:'tc-up', stop:'unseo', name:'훈련센터행', short:'훈련센터행', color:'--r-tc', updated:'2024.06.05', arrName:'훈련센터 도착',
+    path:'운서역 → 운항훈련센터', wk: TC_UP, we: TC_UP, sameDays:true,
+    note:{ wk:'운서역 출발 시각입니다. 운서역 → 훈련센터 약 10~15분. 08:10 차는 비고에 ETC로 적혀 있습니다.', we:'시간표에 주말 구분이 없어 평일과 같게 보여줍니다.' } },
+  { id:'tc-dn', stop:'unseo', name:'운서역행', short:'운서역행', color:'--r-tc', updated:'2024.06.05', arrName:'운서역 도착', from:'훈련센터',
+    path:'운항훈련센터 → 운서역', wk: TC_DN, we: TC_DN, sameDays:true,
+    note:{ wk:'훈련센터 출발 시각입니다. 훈련센터 → 운서역 약 10분.', we:'시간표에 주말 구분이 없어 평일과 같게 보여줍니다.' } },
+  { id:'t2', stop:'t2', name:'장기주차장 순환', short:'장기주차장', color:'--r-t2', updated:'2026.01.30',
+    path:'T2 1층 8A 정류장 → 장기주차장 4번 → 장기주차장 5번 → T2 1층 8A', wk: T2, we: T2, sameDays:true,
+    note:{ wk:'T2 출발 기준입니다. 오전 7시~오후 5시는 20분, 출퇴근 시간대(05~07시, 17~19시)는 10분 간격입니다.', we:'시간표에 주말 구분이 없어 평일과 같게 보여줍니다.' } },
+];
+const STOPS = [
+  { id:'oc', name:'OC C동', sub:'승무원 셔틀', dirs:['oc'] },
+  { id:'hq', name:'아시아나 본사', short:'본사', sub:'김포공항 순환', dirs:['gmp','etc'] },
+  { id:'unseo', name:'운서역', sub:'훈련센터', dirs:['tc-up','tc-dn'] },
+  { id:'t2', name:'T2 8A', sub:'장기주차장', dirs:['t2'] },
+];
+
+const $ = (id) => document.getElementById(id);
+const toMin = (t) => { const [h,m] = t.split(':').map(Number); return h*60+m; };
+const hm = (m) => { m = ((m%1440)+1440)%1440; return String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); };
+const routeById = (id) => ROUTES.find(r=>r.id===id);
+const boardable = (x) => x.f !== '!';
+const supOf = (x) => x.f && FLAGS[x.f] ? `<sup>${FLAGS[x.f].sup}</sup>` : '';
+const left = (m) => m < 60 ? `${m}<small>분 후</small>` : `${m/60|0}<small>시간</small> ${m%60}<small>분 후</small>`;
+
+function seoulNow(){
+  const p = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',second:'2-digit',weekday:'short',hourCycle:'h23'})
+    .formatToParts(new Date()).reduce((a,x)=>(a[x.type]=x.value,a),{});
+  const wd = p.weekday, kr = {Mon:'월',Tue:'화',Wed:'수',Thu:'목',Fri:'금',Sat:'토',Sun:'일'}[wd];
+  const tomorrowWe = wd==='Fri' || wd==='Sat';
+  return { min:Number(p.hour)*60+Number(p.minute), sec:Number(p.second), dt:(wd==='Sat'||wd==='Sun')?'we':'wk', kr,
+           tomorrowDt: tomorrowWe ? 'we' : 'wk', clock:`${p.hour}:${p.minute}:${p.second}` };
+}
+
+// ── 상태 ──
+let state = { stop:'oc', route:'oc', dt:null, base:null, pick:null };  // base: 지정한 기준 시각(분), pick: 고른 버스 {route, t}
+try { const s = JSON.parse(localStorage.getItem('crew-shuttle')||'{}');
+  const r = routeById(s.route); if (r) { state.stop = r.stop; state.route = r.id; } } catch(e){}
+const save = () => { try { localStorage.setItem('crew-shuttle', JSON.stringify({ route:state.route })); } catch(e){} };
+
+function render(){
+  const now = seoulNow();
+  const S = STOPS.find(x=>x.id===state.stop), r = routeById(state.route);
+  const dt = state.dt || now.dt, isToday = dt===now.dt;
+  const live = state.base==null;
+  const base = live ? now.min : state.base;
+  const secOff = live ? now.sec : 0;
+
+  $('clock').textContent = now.clock;
+  $('where').textContent = r.from || S.name;
+  $('whereSub').textContent = `${r.name} · ${now.kr}요일${dt!==now.dt?` · ${dt==='wk'?'평일':'주말'} 시간표 보는 중`:''}`;
+
+  $('stops').innerHTML = STOPS.map(x=>`<button type="button" data-s="${x.id}" aria-pressed="${x.id===S.id}"><b>${x.short||x.name}</b><span>${x.sub}</span></button>`).join('');
+  $('dirs').hidden = S.dirs.length < 2;
+  $('dirs').innerHTML = S.dirs.map(routeById).map(x=>`<button type="button" data-r="${x.id}" aria-pressed="${x.id===r.id}">${x.name}<small>${x.from?x.from+' 출발':x.weekdayOnly?'평일만':S.name+' 출발'}</small></button>`).join('');
+  $('nowBtn').setAttribute('aria-pressed', live);
+  if (live && document.activeElement !== $('timeIn')) $('timeIn').value = hm(now.min);
+
+  // ── 다음 버스 ──
+  const list = r[dt], ok = list.filter(boardable);
+  const upc = ok.filter(x=>toMin(x.t) >= base);
+  let pick = state.pick && state.pick.route===r.id ? list.find(x=>x.t===state.pick.t) : null;
+  if (pick && live && isToday && toMin(pick.t) < now.min) { state.pick = null; pick = null; }  // 지나간 버스는 자동 해제
+  const lead = pick || upc[0];
+  const fromName = r.from || S.name;
+  let h = `<span class="lbl">${fromName} 출발 · ${r.name}${pick?`<button class="clear" id="clear" type="button">선택 해제</button>`:''}</span>`;
+  if (lead) {
+    const m = toMin(lead.t) - base, secs = Math.max(0, m*60 - secOff);
+    const mins = m <= 0 ? '지금 출발' : left(m);
+    const tag = pick ? '<span class="pill pick">내가 고른 버스</span>' : '';
+    const flag = lead.f && FLAGS[lead.f] ? `<span class="pill warn">${FLAGS[lead.f].label}</span>` : '';
+    h += `<div class="lead">
+        <span class="bigno num" style="--rc:var(${r.color})">${lead.t}</span>
+        <span class="bigmin num">${mins}</span>
+      </div>
+      <div class="say">${tag} ${m<0?'이미 지나간':m<=0?'지금 출발하는':m<60?`${m}분 후 출발하는`:`${m/60|0}시간 ${m%60}분 후 출발하는`} <b>${lead.t}</b> 버스${lead.arr?` · ${r.arrName} <b>${lead.arr}</b>`:''} ${flag}</div>
+      ${live && isToday && m>=0 ? `<div class="small num">남은 시간 ${String(secs/3600|0)}:${String((secs/60|0)%60).padStart(2,'0')}:${String(secs%60).padStart(2,'0')}</div>` : !live ? `<div class="small num">기준 ${hm(base)}</div>` : ''}
+      <div class="route">${lead.via ? `<b>${lead.via}</b>` : r.path}</div>`;
+    const rest = (pick ? upc.filter(x=>x.t!==pick.t) : upc.slice(1)).slice(0,2);
+    h += `<div class="pair">${[0,1].map(i=>{ const x = rest[i];
+      return x ? `<button type="button" class="mini" data-pick="${x.t}">
+        <span class="k">${pick ? (i?'다다음 버스':'다음 버스') : (i?'다다음':'그 다음')}</span>
+        <span class="t num">${x.t}${supOf(x)}</span>
+        <span class="s num">${toMin(x.t)-base}분 후${x.arr?` · 도착 ${x.arr}`:''}${x.via?` · ${x.via.split(' → ')[0]} 출발`:''}</span></button>`
+      : `<div class="mini" style="cursor:default"><span class="k">${i?'다다음':'그 다음'}</span><span class="s">이후 버스 없음</span></div>`; }).join('')}</div>
+      <div class="hint">아래 시간표나 카드에서 시각을 누르면 그 버스를 고를 수 있습니다.</div>`;
+  } else {
+    const nd = isToday ? now.tomorrowDt : dt, first = r[nd].filter(boardable)[0];
+    h += `<div class="empty">${!list.length ? `${dt==='we'?'주말':'평일'}에는 운행하지 않습니다.` : `${hm(base)} 이후 남은 버스가 없습니다.`}
+      ${first ? `<br>${isToday?'내일':''} 첫차 <b class="num">${first.t}</b>${first.via?` · ${first.via}`:''}` : ''}</div>`;
+  }
+  $('hero').innerHTML = h;
+
+  // ── 전체 시간표 ──
+  $('ttTitle').textContent = `${fromName} 출발 시간표`;
+  $('box').style.setProperty('--rc', `var(${r.color})`);
+  $('seg-wk').setAttribute('aria-pressed', dt==='wk'); $('seg-we').setAttribute('aria-pressed', dt==='we');
+  $('seg-wk').parentElement.hidden = !!r.sameDays;
+  const remain = upc.length;
+  $('ttSub').textContent = isToday||!live ? `${hm(base)} 이후 ${remain}회 / 하루 ${ok.length}회` : `하루 ${ok.length}회`;
+  $('left').textContent = `${r.updated} 기준${r.sameDays?' · 매일 동일':''}`;
+  $('stats').innerHTML = [[ok[0]?.t??'-','첫차'],[ok[ok.length-1]?.t??'-','막차'],[`${ok.length}회`,'하루 운행'],[upc[0]?.t??'-','다음 버스']]
+    .map(([b,s])=>`<div><b class="num">${b}</b><span>${s}</span></div>`).join('');
+  const nxt = upc[0];
+  if (!list.length) { $('grid').innerHTML = `<div class="h"></div><div class="m"><span class="none">이 요일에는 운행하지 않습니다.</span></div>`; }
+  else {
+    const byH = {}; list.forEach(x=>{ (byH[x.t.slice(0,2)] ||= []).push(x); });
+    const hs = list.map(x=>toMin(x.t)/60|0), first = Math.min(...hs), last = Math.max(...hs), curH = base/60|0;
+    let g = '';
+    for (let hh=first; hh<=last; hh++){ const k = String(hh).padStart(2,'0'), items = byH[k]||[], cls = hh===curH ? ' now' : '';
+      g += `<div class="h num${cls}">${k}</div><div class="m num${cls}">` + (items.length ? items.map(x=>{
+        const past = toMin(x.t)<base ? ' past' : '', nx = nxt && x.t===nxt.t && !pick ? ' nx' : '', sel = pick && x.t===pick.t ? ' sel' : '';
+        const title = [x.arr?`${r.arrName} ${x.arr}`:'', x.via||'', x.f&&FLAGS[x.f]?FLAGS[x.f].label:''].filter(Boolean).join(' · ');
+        return `<button type="button" class="t${past}${nx}${sel}" data-pick="${x.t}"${title?` title="${title}"`:''}>${x.t.slice(3)}${supOf(x)}</button>`; }).join('') : '<span class="none">운행 없음</span>') + `</div>`; }
+    $('grid').innerHTML = g;
+  }
+  const used = [...new Set(list.map(x=>x.f).filter(Boolean))];
+  $('legend').hidden = !used.length;
+  $('legend').innerHTML = used.map(f=>`<span><sup>${FLAGS[f].sup}</sup> ${FLAGS[f].label}</span>`).join('');
+  const flag = r.flag && r.flag[dt];
+  $('note').innerHTML = (flag?`<p class="flag">${flag}</p>`:'') + `<p>${r.note[dt]}</p>` +
+    (r.viaEach && list.length ? list.map(x=>`<p class="num"><b style="color:var(--ink)">${x.t}</b> ${x.via}</p>`).join('') : '');
+}
+
+// ── 조작 ──
+$('stops').addEventListener('click', e=>{ const b = e.target.closest('button[data-s]'); if(!b) return;
+  const S = STOPS.find(x=>x.id===b.dataset.s); state.stop = S.id; state.route = S.dirs[0]; state.pick = null; save(); render(); });
+$('dirs').addEventListener('click', e=>{ const b = e.target.closest('button[data-r]'); if(!b) return;
+  state.route = b.dataset.r; state.pick = null; save(); render(); });
+document.querySelector('.seg').addEventListener('click', e=>{ const b = e.target.closest('button[data-dt]'); if(!b) return;
+  state.dt = b.dataset.dt===seoulNow().dt ? null : b.dataset.dt; state.pick = null; render(); });
+const onPick = (e) => { const b = e.target.closest('[data-pick]'); if (!b) return;
+  const t = b.dataset.pick; state.pick = state.pick && state.pick.t===t && state.pick.route===state.route ? null : { route:state.route, t };
+  render(); if (state.pick) $('hero').scrollIntoView({ behavior:'smooth', block:'nearest' }); };
+$('grid').addEventListener('click', onPick);
+$('hero').addEventListener('click', e=>{ if (e.target.closest('#clear')) { state.pick = null; render(); return; } onPick(e); });
+$('nowBtn').addEventListener('click', ()=>{ state.base = null; render(); });
+$('timeIn').addEventListener('change', ()=>{ const v = $('timeIn').value; if (!v) return;
+  const m = toMin(v), n = seoulNow().min; state.base = m===n ? null : m; state.pick = null; render(); });
+
+render();
+setInterval(render, 1000);
+const wake = () => { if (!document.hidden) render(); };
+document.addEventListener('visibilitychange', wake);
+window.addEventListener('pageshow', wake);
+
+// ── 설치 ──
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+let deferred = null;
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+window.addEventListener('beforeinstallprompt', e=>{ e.preventDefault(); deferred = e; if (!standalone) $('install').hidden = false; });
+$('install').addEventListener('click', async ()=>{
+  if (deferred) { deferred.prompt(); await deferred.userChoice.catch(()=>{}); deferred = null; $('install').hidden = true; return; }
+  $('iosSteps').innerHTML = isIOS
+    ? '<li>Safari 아래쪽 <b>공유</b> 버튼(네모에 위 화살표)을 누릅니다.</li><li><b>홈 화면에 추가</b>를 누릅니다.</li><li>오른쪽 위 <b>추가</b>를 누릅니다.</li>'
+    : '<li>브라우저 오른쪽 위 <b>⋮</b> 메뉴를 엽니다.</li><li><b>앱 설치</b> 또는 <b>홈 화면에 추가</b>를 누릅니다.</li>';
+  $('iosSheet').hidden = false;
+});
+$('iosClose').addEventListener('click', ()=>{ $('iosSheet').hidden = true; });
+window.addEventListener('appinstalled', ()=>{ $('install').hidden = true; });
+if (!standalone) $('install').hidden = false;
+</script>
+</body>
+</html>
